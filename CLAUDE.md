@@ -261,7 +261,7 @@ My ideas (2026-10-26); design not decided yet:
 - [x] Production CORS: not needed — the `/api` proxy makes every call same-origin, so `CORS_ORIGINS` stays localhost-only
 - [x] Rate limit the AI routes per user to protect the API budget (10/min + 100/day, in memory; `GET /insights/weekly` is SQL-only so not limited)
 - [x] Set a monthly spending cap in the LLM provider dashboard ($5 project limit, enforced)
-- [ ] Log token usage per request; add `GET /admin/usage` to see the monthly LLM cost
+- [x] Log token usage per request; add `GET /admin/usage` to see the monthly LLM cost (`llm_calls` table, priced in code; only `ADMIN_EMAIL`, others 404)
 - [ ] Install the PWA on my phone and use it for real for 2 weeks
 
 ---
