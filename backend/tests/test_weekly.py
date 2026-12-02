@@ -251,6 +251,22 @@ def test_a_saved_sentence_comes_back_at_once_with_no_llm_call(
     assert len(llm.calls) == 1
 
 
+def test_only_a_newly_written_sentence_counts_toward_the_ai_limit(
+    client, make_expense, llm, rate_limiter
+):
+    make_expense(amount="12.00", date="2026-11-04")
+    sentence(client)  # written by the AI: counts 1
+    for _ in range(9):
+        rate_limiter.hit(1)  # `client` is user 1; now at the 10-a-minute limit
+
+    # The saved sentence is free, so it still comes back...
+    assert sentence(client) == [("text", "Summary number 1."), ("done", "")]
+    # ...but a sentence that needs the AI is refused before any event is sent.
+    make_expense(amount="5.00", date="2026-11-05")
+    assert sentence(client) == 429
+    assert len(llm.calls) == 1
+
+
 def test_changed_numbers_make_the_sentence_out_of_date(client, make_expense, llm):
     make_expense(amount="12.00", date="2026-11-04")
     sentence(client)

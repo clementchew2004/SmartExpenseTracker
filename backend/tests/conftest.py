@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.db import Base, get_db
 from app.main import app  # importing the app also registers every table
 from app.models import InviteCode, User
+from app.rate_limit import RateLimiter, get_rate_limiter
 
 TEST_DB_NAME = "expenses_test"
 
@@ -53,7 +54,14 @@ def db_session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def anon_client(engine: Engine) -> Iterator[TestClient]:
+def rate_limiter() -> RateLimiter:
+    """A fresh AI-call limiter per test: user IDs restart at 1 in every test, so
+    one shared limiter would carry counts from earlier tests into later ones."""
+    return RateLimiter()
+
+
+@pytest.fixture
+def anon_client(engine: Engine, rate_limiter: RateLimiter) -> Iterator[TestClient]:
     """A client with no login, on an empty test database."""
     with engine.begin() as conn:
         # Every table, emptied before each test; CASCADE follows the foreign keys.
@@ -76,6 +84,7 @@ def anon_client(engine: Engine) -> Iterator[TestClient]:
             db.close()
 
     app.dependency_overrides[get_db] = get_test_db
+    app.dependency_overrides[get_rate_limiter] = lambda: rate_limiter
     yield TestClient(app)
     app.dependency_overrides.clear()
 

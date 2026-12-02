@@ -14,6 +14,7 @@ from app.llm.client import LLMClient, LLMError, get_llm_client
 from app.llm.prompts import WEEKLY_SUMMARY_PROMPT_VERSION
 from app.llm.summary import NO_SPENDING, saved_events, summary_events
 from app.models import WeeklySummary
+from app.rate_limit import Limiter, count_ai_call, limit_ai_calls
 from app.schemas import (
     AskRequest,
     AskResponse,
@@ -75,6 +76,7 @@ def weekly_summary(
     user: CurrentUser,
     llm: LLM,
     today: Today,
+    limiter: Limiter,
 ) -> StreamingResponse:
     """One week's sentence as Server-Sent Events, written when you tap the card.
 
@@ -101,6 +103,8 @@ def weekly_summary(
     elif saved is not None and saved.facts == numbers:
         events = saved_events(saved.text)  # same numbers and prompt: free
     else:
+        # Only this branch is a paid call, so only it counts toward the limit.
+        count_ai_call(limiter, user.id)
 
         def save(text: str) -> None:
             # Runs only after the whole sentence passed SummaryReply. The
@@ -131,7 +135,7 @@ def weekly_summary(
     )
 
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(limit_ai_calls)])
 def ask(
     body: AskRequest, db: DbSession, user: CurrentUser, llm: LLM, today: Today
 ) -> AskResponse:

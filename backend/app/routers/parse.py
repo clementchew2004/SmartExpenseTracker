@@ -20,6 +20,7 @@ from app.llm.parse import (
     parse_expense_text,
     parse_receipt,
 )
+from app.rate_limit import limit_ai_calls
 from app.schemas import ParseResult, ParseTextRequest
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ def parse_errors_as_http() -> Iterator[None]:
         ) from e
 
 
-@router.post("/text")
+@router.post("/text", dependencies=[Depends(limit_ai_calls)])
 def parse_text(body: ParseTextRequest, llm: LLM, user: CurrentUser) -> ParseResult:
     """Turn a sentence into expenses for the user to review. Saves nothing."""
     with parse_errors_as_http():
@@ -60,7 +61,7 @@ def parse_text(body: ParseTextRequest, llm: LLM, user: CurrentUser) -> ParseResu
     return ParseResult(expenses=expenses)
 
 
-@router.post("/receipt")
+@router.post("/receipt", dependencies=[Depends(limit_ai_calls)])
 def parse_receipt_photo(
     receipt: UploadFile, llm: LLM, user: CurrentUser
 ) -> ParseResult:
