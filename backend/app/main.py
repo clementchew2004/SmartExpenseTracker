@@ -30,6 +30,8 @@ app.include_router(repeats.router)
 app.include_router(insights.router)
 
 
-@app.get("/health")
+# HEAD too: uptime monitors (UptimeRobot's free plan) ask with HEAD, the "headers
+# only" version of GET. Its visits every 5 min keep Render's free plan awake.
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}

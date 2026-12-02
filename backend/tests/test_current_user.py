@@ -85,6 +85,13 @@ def test_a_valid_token_for_a_deleted_account_is_refused(
     assert_not_logged_in(client.get("/expenses"))
 
 
+def test_health_answers_head_for_uptime_monitors(anon_client):
+    response = anon_client.head("/health")
+
+    assert response.status_code == 200
+    assert response.content == b""  # HEAD: the headers, never the body
+
+
 def test_open_routes_need_no_token(anon_client):
     assert anon_client.get("/health").status_code == 200
     # /auth routes can't need an access token: they're how you get one.
