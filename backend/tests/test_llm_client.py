@@ -5,7 +5,7 @@ import httpx
 import openai
 import pytest
 
-from app.llm.client import LLMClient, LLMError, get_llm_client
+from app.llm.client import LLMClient, LLMError, get_openai_sdk
 
 # These tests never call the real OpenAI API: FakeSDK stands in for it.
 
@@ -135,10 +135,10 @@ def test_logs_how_many_attempts_a_call_needed(caplog):
 
 
 def test_real_client_has_sdk_retries_turned_off():
-    client = get_llm_client()
+    sdk = get_openai_sdk()
 
-    assert client.sdk.max_retries == 0
-    assert client.sdk.timeout == 30
+    assert sdk.max_retries == 0
+    assert sdk.timeout == 30
 
 
 def test_image_is_sent_as_a_base64_data_url():

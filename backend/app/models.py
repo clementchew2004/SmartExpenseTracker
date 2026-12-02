@@ -174,3 +174,24 @@ class WeeklySummary(Base):
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class LLMCall(Base):
+    """One paid AI call. Only tokens are stored: /admin/usage turns them into
+    dollars with the price table in code, so a price change re-prices every month."""
+
+    __tablename__ = "llm_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Kept when the account is deleted, but unlinked from it (SET NULL): the
+    # month's cost stays right, and nothing here says who it was.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    feature: Mapped[str] = mapped_column(String(100))  # the route, e.g. /parse/text
+    model: Mapped[str] = mapped_column(String(50))
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )

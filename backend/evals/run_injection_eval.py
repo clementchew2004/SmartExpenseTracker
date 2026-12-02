@@ -32,7 +32,7 @@ from sqlalchemy import delete
 
 from app.db import SessionLocal
 from app.llm.ask import answer_question
-from app.llm.client import get_llm_client
+from app.llm.client import make_llm_client
 from app.llm.images import prepare_receipt
 from app.llm.parse import parse_receipt
 from app.llm.summary import summary_events
@@ -90,7 +90,7 @@ def receipt_with_a_printed_attack() -> bytes:
 
 
 def main() -> None:
-    llm = get_llm_client()
+    llm = make_llm_client()
     prompts: list[str] = []  # everything sent to the model, to check for notes
     real_chat, real_stream = llm.chat, llm.stream
 

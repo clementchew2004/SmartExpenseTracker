@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # routes look like /api/auth/..., so it's set to /api/auth there.
     COOKIE_PATH: str = "/auth"
 
+    # The one account that may open /admin/usage. Unset (the default): nobody.
+    ADMIN_EMAIL: str | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

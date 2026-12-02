@@ -259,8 +259,8 @@ My ideas (2026-10-26); design not decided yet:
 - [x] Create a Supabase Postgres database; run `alembic upgrade head` against it (runs on every container start)
 - [x] Deploy the frontend to Vercel; set `VITE_API_URL` (`/api`, proxied to Render by `vercel.json`)
 - [x] Production CORS: not needed — the `/api` proxy makes every call same-origin, so `CORS_ORIGINS` stays localhost-only
-- [ ] Rate limit `/parse/*` and `/insights/*` per user (e.g. 30/min) to protect the API budget
-- [ ] Set a monthly spending cap in the LLM provider dashboard
+- [x] Rate limit the AI routes per user to protect the API budget (10/min + 100/day, in memory; `GET /insights/weekly` is SQL-only so not limited)
+- [x] Set a monthly spending cap in the LLM provider dashboard ($5 project limit, enforced)
 - [ ] Log token usage per request; add `GET /admin/usage` to see the monthly LLM cost
 - [ ] Install the PWA on my phone and use it for real for 2 weeks
 

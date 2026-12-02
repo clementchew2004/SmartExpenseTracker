@@ -3,12 +3,17 @@ import logging
 import time
 from collections.abc import Callable, Iterator
 from functools import lru_cache
-from typing import Any
+from typing import Annotated, Any
 
 import openai
+from fastapi import Depends, Request
 from openai import OpenAI
+from sqlalchemy.orm import Session
 
+from app.auth import CurrentUser
 from app.config import get_settings
+from app.db import get_db
+from app.llm.usage import UsageHook, usage_recorder
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +39,12 @@ class LLMClient:
         sdk: OpenAI,
         model: str,
         sleep: Callable[[float], None] = time.sleep,
+        on_usage: UsageHook | None = None,
     ) -> None:
         self.sdk = sdk
         self.model = model
         self.sleep = sleep
+        self.on_usage = on_usage  # called with the token counts after each call
 
     def complete(self, system_prompt: str, user_message: str) -> str:
         """Send one prompt and return the model's reply, which must be JSON.
@@ -164,14 +171,42 @@ class LLMClient:
             attempts,
             (time.perf_counter() - started) * 1000,
         )
+        if self.on_usage is not None:
+            try:
+                self.on_usage(self.model, usage.prompt_tokens, usage.completion_tokens)
+            except Exception:
+                # The AI already answered: losing one usage row is better than
+                # failing the user's request over bookkeeping.
+                logger.exception("Couldn't save LLM usage")
 
 
 @lru_cache
-def get_llm_client() -> LLMClient:
-    settings = get_settings()
-    sdk = OpenAI(
-        api_key=settings.OPENAI_API_KEY.get_secret_value(),
+def get_openai_sdk() -> OpenAI:
+    """One SDK for the whole server: it holds the connection pool, so it's
+    shared, while the cheap LLMClient around it is made per request."""
+    return OpenAI(
+        api_key=get_settings().OPENAI_API_KEY.get_secret_value(),
         timeout=TIMEOUT_SECONDS,
         max_retries=0,  # our retry loop above is the only one
     )
-    return LLMClient(sdk, settings.OPENAI_MODEL)
+
+
+def make_llm_client(on_usage: UsageHook | None = None) -> LLMClient:
+    """A client outside a request (the evals): nothing to record usage against."""
+    return LLMClient(get_openai_sdk(), get_settings().OPENAI_MODEL, on_usage=on_usage)
+
+
+def get_llm_client(
+    user: CurrentUser,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    sdk: Annotated[OpenAI, Depends(get_openai_sdk)],
+) -> LLMClient:
+    """The dependency routes use: a client that already knows who is asking and
+    from which route, so every call it makes is saved as an llm_calls row.
+
+    The route is its pattern ("/insights/weekly/{week_start}/summary"), not the
+    address, so every week adds up under one feature."""
+    feature = request.scope["route"].path
+    record = usage_recorder(db.get_bind(), user.id, feature)
+    return LLMClient(sdk, get_settings().OPENAI_MODEL, on_usage=record)

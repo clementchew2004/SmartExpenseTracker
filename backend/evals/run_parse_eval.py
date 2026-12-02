@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import get_settings
-from app.llm.client import LLMError, get_llm_client
+from app.llm.client import LLMError, make_llm_client
 from app.llm.parse import (
     ExpenseParseError,
     UserInputError,
@@ -55,7 +55,7 @@ def main() -> int:
         )
         return 1
 
-    llm = get_llm_client()
+    llm = make_llm_client()
     cases = load_cases()
     correct = {field: 0 for field in FIELDS}
     total = {field: 0 for field in FIELDS}

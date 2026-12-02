@@ -416,3 +416,27 @@ class CategoryChanges(BaseModel):
     # (a fair "by this point"). None = whole months.
     up_to_day: int | None
     currencies: list[CurrencyChanges]
+
+
+class UsageLine(BaseModel):
+    name: str  # a route (/parse/text) or an account's email
+    model: str
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal | None  # None: no price for this model in the table yet
+
+
+class UsageReport(BaseModel):
+    """What the AI cost in a month. Tokens are summed in SQL; dollars are worked
+    out in code from the price table (an upper estimate: cached input tokens
+    are billed at half price, and this counts them at full price)."""
+
+    month: str
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal  # priced models only
+    unpriced_models: list[str]  # models with calls but no price: add them
+    by_feature: list[UsageLine]
+    by_user: list[UsageLine]
