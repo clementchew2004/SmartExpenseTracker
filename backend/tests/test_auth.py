@@ -191,11 +191,22 @@ def test_refresh_without_a_cookie_is_refused(anon_client):
     assert response.status_code == 401
 
 
-def test_a_reused_old_token_logs_the_user_out_everywhere(anon_client, user):
+def swapped_long_ago(db_session, token):
+    """Pretend `token` was swapped 2 minutes ago, outside the grace window."""
+    row = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(token))
+    )
+    db_session.refresh(row)
+    row.replaced_at = utcnow() - datetime.timedelta(minutes=2)
+    db_session.commit()
+
+
+def test_a_reused_old_token_logs_the_user_out_everywhere(anon_client, user, db_session):
     old = login(anon_client).cookies["refresh_token"]
     assert (
         anon_client.post("/auth/refresh").status_code == 200
     )  # rotates; jar has the new one
+    swapped_long_ago(db_session, old)
 
     anon_client.cookies.clear()
     anon_client.cookies.set("refresh_token", old)
@@ -206,6 +217,62 @@ def test_a_reused_old_token_logs_the_user_out_everywhere(anon_client, user):
     # The legitimate new token died too: every session for this user was revoked.
     anon_client.cookies.clear()
     assert anon_client.post("/auth/refresh").status_code == 401
+
+
+def test_the_same_token_sent_twice_moments_apart_stays_logged_in(anon_client, user):
+    # A reload while the first refresh was still waiting (e.g. for a sleeping server
+    # to wake) sends the same cookie twice. That's the same phone, not a thief.
+    old = login(anon_client).cookies["refresh_token"]
+    first = anon_client.post("/auth/refresh")
+    assert first.status_code == 200
+
+    anon_client.cookies.clear()
+    anon_client.cookies.set("refresh_token", old)
+    second = anon_client.post("/auth/refresh")
+
+    assert second.status_code == 200
+    assert decode_access_token(second.json()["access_token"]) == user["id"]
+    # Both new tokens still work: we can't tell which page is still open.
+    for response in (first, second):
+        anon_client.cookies.clear()
+        anon_client.cookies.set("refresh_token", response.cookies["refresh_token"])
+        assert anon_client.post("/auth/refresh").status_code == 200
+
+
+def test_after_the_alarm_the_grace_window_cannot_get_back_in(
+    anon_client, user, db_session
+):
+    old = login(anon_client).cookies["refresh_token"]
+    newer = anon_client.post("/auth/refresh").cookies["refresh_token"]
+    anon_client.post("/auth/refresh")  # swaps `newer` just now: inside the window
+    swapped_long_ago(db_session, old)
+
+    anon_client.cookies.clear()
+    anon_client.cookies.set("refresh_token", old)
+    assert anon_client.post("/auth/refresh").status_code == 401  # alarm
+
+    anon_client.cookies.clear()
+    anon_client.cookies.set("refresh_token", newer)
+    assert anon_client.post("/auth/refresh").status_code == 401
+
+
+def test_a_logged_out_token_does_not_set_off_the_alarm(anon_client, user):
+    # Two logins, like a Safari tab and the home-screen app (separate cookies).
+    phone = login(anon_client).cookies["refresh_token"]
+    anon_client.cookies.clear()
+    laptop = login(anon_client).cookies["refresh_token"]
+    anon_client.post("/auth/logout")  # the laptop logs out
+
+    anon_client.cookies.clear()
+    anon_client.cookies.set("refresh_token", laptop)
+    replay = anon_client.post("/auth/refresh")
+    assert replay.status_code == 401
+    assert replay.json()["detail"] == "Not logged in"
+
+    # The phone's login was not touched.
+    anon_client.cookies.clear()
+    anon_client.cookies.set("refresh_token", phone)
+    assert anon_client.post("/auth/refresh").status_code == 200
 
 
 def test_an_expired_session_must_log_in_again(anon_client, user, db_session):

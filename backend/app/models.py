@@ -57,6 +57,11 @@ class RefreshToken(Base):
     revoked_at: Mapped[datetime.datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+    # Set only when /refresh swapped this token for a new one, never on logout:
+    # it's how /refresh tells "the same phone sent it twice" from a stolen copy.
+    replaced_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

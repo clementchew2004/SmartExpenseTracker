@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -45,6 +45,9 @@ DbSession = Annotated[Session, Depends(get_db)]
 RefreshCookie = Annotated[str | None, Cookie(alias="refresh_token")]
 
 REFRESH_COOKIE = "refresh_token"
+# How long a just-swapped token still counts as "the same phone, sent twice"
+# rather than theft. Long enough for a reload during a ~50 s server wake-up.
+REUSE_GRACE = datetime.timedelta(seconds=60)
 # The cookie is only ever sent to the auth endpoints: COOKIE_PATH in config.py
 # ("/auth" on your laptop, "/api/auth" behind the production proxy).
 
@@ -189,24 +192,40 @@ def refresh(
     if row is None:
         return refresh_failed("Not logged in")
 
-    if row.revoked_at is not None:
-        # A token that was already rotated or logged out has come back: someone is
-        # replaying a stolen copy. Log that user out everywhere.
-        db.execute(
-            update(RefreshToken)
-            .where(RefreshToken.user_id == row.user_id)
-            .where(RefreshToken.revoked_at.is_(None))
-            .values(revoked_at=utcnow())
-        )
-        db.commit()
-        return refresh_failed("Session ended - please log in again")
-
     if row.expires_at <= utcnow():
         return refresh_failed("Session expired - please log in again")
 
+    if row.revoked_at is not None:
+        if row.replaced_at is None:
+            # Retired by logging out (or by an earlier alarm): dead for good, but
+            # not a sign of theft.
+            return refresh_failed("Not logged in")
+        if utcnow() - row.replaced_at > REUSE_GRACE:
+            # A token swapped long ago has come back: someone is replaying a stolen
+            # copy. Log that user out everywhere, and clear every replaced_at so the
+            # grace window below can't be used to get back in.
+            db.execute(
+                update(RefreshToken)
+                .where(RefreshToken.user_id == row.user_id)
+                .values(
+                    revoked_at=func.coalesce(RefreshToken.revoked_at, utcnow()),
+                    replaced_at=None,
+                )
+            )
+            db.commit()
+            return refresh_failed("Session ended - please log in again")
+        # Swapped moments ago: the same phone sent it twice (a reload while the
+        # first request was still waiting, e.g. for the server to wake up). Give it
+        # a token of its own and leave the other one alive: we can't tell which
+        # page is still open.
+        tokens, new_token = issue_tokens(db, row.user_id, row.expires_at)
+        db.commit()
+        set_refresh_cookie(response, new_token, row.expires_at)
+        return tokens
+
     # Rotate: retire this token, issue a new one with the SAME end date (30 days
     # after login), so refreshing never extends the session.
-    row.revoked_at = utcnow()
+    row.revoked_at = row.replaced_at = utcnow()
     tokens, new_token = issue_tokens(db, row.user_id, row.expires_at)
     db.commit()
     set_refresh_cookie(response, new_token, row.expires_at)
