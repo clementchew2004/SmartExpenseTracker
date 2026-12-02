@@ -255,10 +255,10 @@ My ideas (2026-10-26); design not decided yet:
 
 ### Phase 7 — Deploy and harden (2 days)
 
-- [ ] `backend/Dockerfile`; deploy the API to Render
-- [ ] Create a Supabase Postgres database; run `alembic upgrade head` against it
-- [ ] Deploy the frontend to Vercel; set `VITE_API_URL`
-- [ ] Production CORS (only my Vercel domain)
+- [x] `backend/Dockerfile`; deploy the API to Render (Free plan; UptimeRobot HEADs `/health` every 5 min so it never sleeps)
+- [x] Create a Supabase Postgres database; run `alembic upgrade head` against it (runs on every container start)
+- [x] Deploy the frontend to Vercel; set `VITE_API_URL` (`/api`, proxied to Render by `vercel.json`)
+- [x] Production CORS: not needed — the `/api` proxy makes every call same-origin, so `CORS_ORIGINS` stays localhost-only
 - [ ] Rate limit `/parse/*` and `/insights/*` per user (e.g. 30/min) to protect the API budget
 - [ ] Set a monthly spending cap in the LLM provider dashboard
 - [ ] Log token usage per request; add `GET /admin/usage` to see the monthly LLM cost
