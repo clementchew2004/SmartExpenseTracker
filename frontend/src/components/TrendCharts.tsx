@@ -12,7 +12,7 @@ import {
 import type { CategoryChange, Currency, PaceDay, TrendMonth } from '../api/client'
 import { useBudgetPace, useCategoryChanges, useSpendingTrend } from '../api/hooks'
 import { CURRENCIES, formatMoney } from '../api/options'
-import { dayLabel, monthLabel, shortMonthLabel } from '../dates'
+import { dayLabel, monthKey, monthLabel, shortMonthLabel } from '../dates'
 import { ChangeArrow } from './Icon'
 
 /** The Insights graphs for the month the arrows show: this month's pace against
@@ -75,7 +75,7 @@ function axisMoney(currency: Currency) {
 
 /** "Oct" on the axis; the year only when the six months cross New Year. */
 function axisMonth(months: TrendMonth[]) {
-  const crossesYear = months[0].month.slice(0, 4) !== months[5].month.slice(0, 4)
+  const crossesYear = months[0].month.slice(0, 4) !== months.at(-1)!.month.slice(0, 4)
   return (key: string) => (crossesYear ? shortMonthLabel(key) : shortMonthLabel(key).split(' ')[0])
 }
 
@@ -119,17 +119,26 @@ function ScreenReaderTable({
 // --- Spending per month, with the budget as a step line ------------------------------
 
 function SpendingLine({ months, currency }: { months: TrendMonth[]; currency: Currency }) {
-  // Months before your first spending are "not tracked yet", not "spent £0": the
-  // line starts at your first month instead of running flat along the bottom.
-  const first = months.findIndex((m) => Number(m.total ?? 0) > 0)
-  const tracked = (i: number) => i >= first
-  const hasBudget = months.some((m, i) => tracked(i) && m.budget !== null)
-  const data = months.map((m, i) => ({
-    month: m.month,
-    // null = no point: a month that hasn't started, or one before you started.
-    spent: m.total === null || !tracked(i) ? null : Number(m.total),
-    budget: m.budget === null || !tracked(i) ? null : Number(m.budget),
-  }))
+  // Months before your first spending are "not tracked yet", not "spent £0":
+  // they're cut off, so the axis starts at your first month.
+  const shown = months.slice(months.findIndex((m) => Number(m.total ?? 0) > 0))
+  // This month isn't over, so its total is "so far": it gets a dashed line and a
+  // label, instead of looking like a crash next to the full months.
+  const [thisMonth] = useState(() => monthKey(new Date()))
+  const partial = shown.at(-1)?.month === thisMonth
+  const last = shown.length - 1
+  const hasBudget = shown.some((m) => m.budget !== null)
+  const data = shown.map((m, i) => {
+    const spent = m.total === null ? null : Number(m.total)
+    return {
+      month: m.month,
+      // Full months: the solid line. null = no point (a month that hasn't started).
+      spent: partial && i === last ? null : spent,
+      // The dashed piece: from the last full month to this month so far.
+      soFar: partial && i >= last - 1 ? spent : null,
+      budget: m.budget === null ? null : Number(m.budget),
+    }
+  })
 
   return (
     <figure className="trend-figure">
@@ -155,7 +164,7 @@ function SpendingLine({ months, currency }: { months: TrendMonth[]; currency: Cu
             <CartesianGrid vertical={false} stroke="var(--border)" strokeWidth={1} />
             <XAxis
               dataKey="month"
-              tickFormatter={axisMonth(months)}
+              tickFormatter={axisMonth(shown)}
               tick={AXIS}
               axisLine={false}
               tickLine={false}
@@ -195,15 +204,49 @@ function SpendingLine({ months, currency }: { months: TrendMonth[]; currency: Cu
               connectNulls={false}
               isAnimationActive={false}
             />
+            {partial && (
+              <Line
+                dataKey="soFar"
+                type="linear"
+                stroke="var(--data)"
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                // Only this month's point, hollow: not a finished total.
+                dot={(p: { cx?: number; cy?: number; index?: number }) =>
+                  p.index === last && p.cx != null && p.cy != null ? (
+                    <circle key="so-far" cx={p.cx} cy={p.cy} r={4} fill="var(--bg)" stroke="var(--data)" strokeWidth={2} />
+                  ) : (
+                    <g key={`none-${p.index}`} />
+                  )
+                }
+                label={(p: { x?: number | string; y?: number | string; index?: number }) =>
+                  p.index === last ? (
+                    <text key="so-far-label" x={Number(p.x)} y={Number(p.y) + 22} textAnchor="end" fontSize={12} fill="var(--muted)">
+                      so far
+                    </text>
+                  ) : (
+                    <g key={`no-label-${p.index}`} />
+                  )
+                }
+                activeDot={{ r: 6, fill: 'var(--bg)', stroke: 'var(--data)', strokeWidth: 2 }}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            )}
             {/* Your choice: tapping a point shows just the exact amount. */}
             <Tooltip
               cursor={{ stroke: 'var(--border)' }}
               content={({ active, payload, label }) => {
-                const spent = payload?.find((p) => p.dataKey === 'spent')?.value
+                const full = payload?.find((p) => p.dataKey === 'spent')?.value
+                const soFar = partial && label === shown[last].month
+                const spent = soFar ? payload?.find((p) => p.dataKey === 'soFar')?.value : full
                 if (!active || spent == null) return null
                 return (
                   <div className="chart-tooltip">
-                    <span className="muted">{shortMonthLabel(String(label))}</span>
+                    <span className="muted">
+                      {shortMonthLabel(String(label))}
+                      {soFar && ' so far'}
+                    </span>
                     <strong>{formatMoney(Number(spent).toFixed(2), currency)}</strong>
                   </div>
                 )
@@ -215,14 +258,9 @@ function SpendingLine({ months, currency }: { months: TrendMonth[]; currency: Cu
       <ScreenReaderTable
         caption={`${currency} spent per month`}
         head={hasBudget ? ['Month', 'Spent', 'Budget'] : ['Month', 'Spent']}
-        rows={months.map((m, i) => {
-          if (!tracked(i)) {
-            const row = [shortMonthLabel(m.month), 'Not tracked yet']
-            if (hasBudget) row.push('None')
-            return row
-          }
+        rows={shown.map((m, i) => {
           const row = [
-            shortMonthLabel(m.month),
+            shortMonthLabel(m.month) + (partial && i === last ? ' (so far)' : ''),
             m.total === null ? 'Not yet' : formatMoney(m.total, currency),
           ]
           if (hasBudget) row.push(m.budget === null ? 'None' : formatMoney(m.budget, currency))
