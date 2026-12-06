@@ -864,7 +864,7 @@ button.danger-link {
    (then red). The verdict says the rest in words, in its own colour. */
 .tone-ok {
   --bar-colour: var(--data);
-  --verdict-colour: var(--success);
+  --verdict-colour: var(--text);
 }
 .tone-warn {
   --bar-colour: var(--warning); /* the green would say "good" while the words warn */
@@ -1535,7 +1535,7 @@ a {
 }
 
 .change-good {
-  color: var(--success);
+  color: var(--text);
 }
 
 /* This month's total on Add: the screen's main figure, in the one blue. */

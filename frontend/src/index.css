@@ -17,9 +17,8 @@
   --control-border: #7d776f; /* inputs and outline buttons: 3:1+ */
   --accent: #1f6f48; /* the signature green: primary actions */
   --accent-text: #ffffff;
-  --data: #1f6f48; /* the same green on the screen's main figures */
+  --data: #1c1917; /* figures and chart lines: ink. Green is only for actions */
   --error: #b42318;
-  --success: #1f6f48; /* "good" is the signature green: one green, not two */
   --warning: #8a4b08; /* budget 'likely over', as text */
 
   /* Pie chart categories (Add page): the dataviz reference palette, validated
@@ -56,9 +55,8 @@
     --control-border: #807b75;
     --accent: #4cc38a;
     --accent-text: #0b0f0c;
-    --data: #4cc38a;
+    --data: #f5f5f4;
     --error: #f0697f;
-    --success: #4cc38a;
     --warning: #f0b429;
     --cat-1: #3987e5;
     --cat-2: #d95926;
@@ -82,9 +80,8 @@
   --control-border: #807b75;
   --accent: #4cc38a;
   --accent-text: #0b0f0c;
-  --data: #4cc38a;
+  --data: #f5f5f4;
   --error: #f0697f;
-  --success: #4cc38a;
   --warning: #f0b429;
   --cat-1: #3987e5;
   --cat-2: #d95926;
