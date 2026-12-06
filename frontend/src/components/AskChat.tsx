@@ -14,7 +14,7 @@ const EXAMPLES = [
   'Where did my money go last month?',
 ]
 
-/** The mini chatbot, inside the chat bubble's window. Each question is answered on its own. */
+/** The mini chatbot at the top of Insights. Each question is answered on its own. */
 export function AskChat({ chat, autoFocus = false }: { chat: Chat; autoFocus?: boolean }) {
   const [question, setQuestion] = useState('')
   const end = useRef<HTMLDivElement>(null)
