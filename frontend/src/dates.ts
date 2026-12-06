@@ -73,3 +73,22 @@ export const weekLabel = dateRange
 export function shortMonthLabel(key: string): string {
   return SHORT_MONTH.format(localDate(`${key}-01`))
 }
+
+/** The part of a week that falls outside the month, e.g. "30 Nov" for the week
+ * 30 Nov – 6 Dec in December, or null when the whole week is inside it.
+ * ISO "YYYY-MM-DD" strings compare correctly as plain text. */
+export function daysOutsideMonth(start: string, end: string, key: string): string | null {
+  const { from, to } = monthBounds(key)
+  if (start < from) return dateRange(start, dayBefore(from))
+  if (end > to) return dateRange(dayAfter(to), end)
+  return null
+}
+
+function shiftDay(isoDate: string, by: number): string {
+  const d = localDate(isoDate)
+  d.setDate(d.getDate() + by)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+const dayBefore = (isoDate: string) => shiftDay(isoDate, -1)
+const dayAfter = (isoDate: string) => shiftDay(isoDate, 1)

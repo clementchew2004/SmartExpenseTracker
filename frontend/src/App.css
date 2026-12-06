@@ -1528,15 +1528,6 @@ a {
   stroke: none;
 }
 
-/* A change is coloured by whether it is good or bad, not by up or down: for
-   spending, up is bad. */
-.change-bad {
-  color: var(--error);
-}
-
-.change-good {
-  color: var(--text);
-}
 
 /* This month's total on Add: the screen's main figure, in the one blue. */
 .month-total {

@@ -6,7 +6,7 @@ import type { Currency, CurrencyWeek, WeekSummary } from '../api/client'
 import { streamWeekSentence } from '../api/client'
 import { useWeeklyInsights } from '../api/hooks'
 import { formatMoney } from '../api/options'
-import { monthKey, weekLabel } from '../dates'
+import { daysOutsideMonth, monthKey, weekLabel } from '../dates'
 import { ChangeArrow, Chevron } from './Icon'
 
 type Props = {
@@ -89,6 +89,9 @@ function WeekCard({
   const numbers = week.currencies.find((c) => c.currency === currency)
   const spentAnything = week.currencies.some((c) => Number(c.spent) > 0)
   const label = weekLabel(week.week_start, week.week_end)
+  // A week can reach into the month before or after: say so, or its total looks
+  // like it disagrees with the month's.
+  const outside = daysOutsideMonth(week.week_start, week.week_end, month)
 
   return (
     // tabIndex -1: focusable from code (after "Show earlier weeks"), not a Tab stop.
@@ -96,6 +99,7 @@ function WeekCard({
       <p className="week-heading">
         {label}
         {week.in_progress && <span className="muted"> · so far</span>}
+        {outside && <span className="muted"> · includes {outside}</span>}
       </p>
       <p className="week-numbers">
         {numbers && Number(numbers.spent) > 0 ? (
@@ -219,14 +223,13 @@ function numbersLine(c: CurrencyWeek, comparedWith: string | null) {
         <span key="change">same as {against}</span>
       ) : (
         <span key="change">
-          {/* Spending going up is the bad direction, so it's red; down is green.
-              The arrow is decoration; screen readers hear "up" / "down". */}
-          <span className={change > 0 ? 'change-bad' : 'change-good'}>
+          {/* "£184.33 more than last week": the words carry the meaning, so the
+              arrow is decoration only (hidden from screen readers). */}
+          <span aria-hidden="true">
             <ChangeArrow up={change > 0} />
           </span>{' '}
-          <span className="visually-hidden">{change > 0 ? 'up ' : 'down '}</span>
           {amount}
-          {pct} vs {against}
+          {pct} {change > 0 ? 'more' : 'less'} than {against}
         </span>
       ),
     )

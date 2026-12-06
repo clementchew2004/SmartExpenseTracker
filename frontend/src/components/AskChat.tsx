@@ -235,12 +235,12 @@ function Fact({ fact }: { fact: Fact }) {
         <>
           {' '}
           ·{' '}
-          <span className={diff > 0 ? 'change-bad' : 'change-good'}>
+          <span aria-hidden="true">
             <ChangeArrow up={diff > 0} />
           </span>{' '}
-          <span className="visually-hidden">{diff > 0 ? 'up ' : 'down '}</span>
           {money(fact.difference_a_minus_b.replace('-', ''))}
-          {fact.change_pct_a_vs_b != null && ` (${Math.abs(fact.change_pct_a_vs_b)}%)`}
+          {fact.change_pct_a_vs_b != null && ` (${Math.abs(fact.change_pct_a_vs_b)}%)`}{' '}
+          {diff > 0 ? 'more' : 'less'}
         </>
       )}
     </li>
