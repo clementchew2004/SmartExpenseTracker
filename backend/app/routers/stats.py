@@ -6,10 +6,18 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser
 from app.db import get_db
-from app.schemas import BudgetPace, CategoryChanges, MonthlyStats, SpendingTrend
+from app.schemas import (
+    BudgetPace,
+    Category,
+    CategoryChanges,
+    DailyStats,
+    DayTotals,
+    MonthlyStats,
+    SpendingTrend,
+)
 from app.services.changes import category_changes
 from app.services.pace import budget_pace
-from app.services.stats import monthly_currency_totals, monthly_totals
+from app.services.stats import daily_totals, monthly_currency_totals, monthly_totals
 from app.services.trend import spending_trend
 from app.today import Today
 
@@ -49,6 +57,31 @@ def parse_month(month: str) -> datetime.date:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="month must be in YYYY-MM format, e.g. 2026-10",
         ) from e
+
+
+def month_end(start: datetime.date) -> datetime.date:
+    """The 1st of the next month: the end of `start`'s month, not included."""
+    if start.month == 12:
+        return datetime.date(start.year + 1, 1, 1)
+    return datetime.date(start.year, start.month + 1, 1)
+
+
+@router.get("/daily")
+def daily(
+    month: str, db: DbSession, user: CurrentUser, category: Category | None = None
+) -> DailyStats:
+    """`month` day by day, per currency, plus the month's total, narrowed by
+    `category` like the Expenses list. For the list's day and month totals."""
+    start = parse_month(month)
+    end = month_end(start)
+    return DailyStats(
+        month=month,
+        days=[
+            DayTotals(date=date, totals=totals)
+            for date, totals in daily_totals(db, user.id, start, end, category)
+        ],
+        currency_totals=monthly_currency_totals(db, user.id, start, end, category),
+    )
 
 
 @router.get("/trend")

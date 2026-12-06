@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
-import type { Category, ExpenseRead } from '../api/client'
-import { useExpenses } from '../api/hooks'
+import type { Category, Currency, ExpenseRead } from '../api/client'
+import { useDailyStats, useExpenses } from '../api/hooks'
 import { CATEGORIES, formatMoney } from '../api/options'
 import { Chevron } from '../components/Icon'
 import { dayLabel, isMonthKey, monthBounds, monthKey, monthLabel, shiftMonth } from '../dates'
@@ -15,7 +15,15 @@ type Props = {
 
 const SWIPE_MIN_PX = 60
 
-/** All expenses for one month, newest first, grouped by day. */
+/** "£67.39 · RM 12.00": one amount per currency, never added together. */
+function perCurrency(totals: Partial<Record<Currency, string>>) {
+  return (Object.entries(totals) as [Currency, string][])
+    .map(([currency, amount]) => formatMoney(amount, currency))
+    .join(' · ')
+}
+
+/** All expenses for one month, newest first: one list, with a total for each day
+ * and for the month. */
 export function ExpensesPage({ hiddenId }: Props) {
   // The month and category live in the URL (?month=2026-10&category=Food), so Back,
   // refresh and the edit page's return link all land on the same view.
@@ -31,6 +39,10 @@ export function ExpensesPage({ hiddenId }: Props) {
   const expenses = useExpenses({ ...monthBounds(month), category })
   const visible = (expenses.data ?? []).filter((e) => e.id !== hiddenId)
   const days = groupByDay(visible)
+  // Every total is summed by SQL, never added up in the browser.
+  const totals = useDailyStats(month, category)
+  const dayTotals = new Map(totals.data?.days.map((d) => [d.date, d.totals]))
+  const monthTotal = totals.data?.currency_totals ?? {}
 
   const monthInput = useRef<HTMLInputElement>(null)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
@@ -121,6 +133,15 @@ export function ExpensesPage({ hiddenId }: Props) {
         ))}
       </div>
 
+      {Object.keys(monthTotal).length > 0 && (
+        <p className="month-total">
+          <strong>{perCurrency(monthTotal)}</strong>{' '}
+          <span className="muted">
+            spent{category ? ` on ${category}` : ''} in {monthLabel(month).split(' ')[0]}
+          </span>
+        </p>
+      )}
+
       <div className="expense-days" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {expenses.isPending && <p className="muted">Loading…</p>}
         {expenses.isError && (
@@ -133,29 +154,38 @@ export function ExpensesPage({ hiddenId }: Props) {
             No {category ? `${category} ` : ''}expenses in {monthLabel(month)}.
           </p>
         )}
-        {days.map(([date, items]) => (
-          <section key={date} aria-label={dayLabel(date)}>
-            <h2 className="day-heading">{dayLabel(date)}</h2>
-            <ul className="expense-rows">
-              {items.map((expense) => (
-                <li key={expense.id}>
-                  <Link to={`/expenses/${expense.id}`} className="expense-row">
-                    <span className="row-main">
-                      <span className="row-merchant">{expense.merchant}</span>
-                      <span className="row-meta">
-                        {expense.category}
-                        {expense.note ? ` · ${expense.note}` : ''}
-                      </span>
-                    </span>
-                    <span className="row-amount">
-                      {formatMoney(expense.amount, expense.currency)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {days.length > 0 && (
+          <div className="expense-list">
+            {days.map(([date, items]) => (
+              <section key={date} aria-label={dayLabel(date)}>
+                <h2 className="day-heading">
+                  <span>{dayLabel(date)}</span>
+                  {dayTotals.has(date) && (
+                    <span className="day-total">{perCurrency(dayTotals.get(date)!)}</span>
+                  )}
+                </h2>
+                <ul className="expense-rows">
+                  {items.map((expense) => (
+                    <li key={expense.id}>
+                      <Link to={`/expenses/${expense.id}`} className="expense-row">
+                        <span className="row-main">
+                          <span className="row-merchant">{expense.merchant}</span>
+                          <span className="row-meta">
+                            {expense.category}
+                            {expense.note ? ` · ${expense.note}` : ''}
+                          </span>
+                        </span>
+                        <span className="row-amount">
+                          {formatMoney(expense.amount, expense.currency)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
         {expenses.data && expenses.data.length >= 200 && (
           <p className="muted">Showing the first 200 expenses this month.</p>
         )}

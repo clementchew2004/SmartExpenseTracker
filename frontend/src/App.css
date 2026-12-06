@@ -484,6 +484,15 @@ p.undo-bar {
   border-color: var(--text);
 }
 
+.month-total {
+  margin: -8px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-total strong {
+  font-size: 1.25rem;
+}
+
 .expense-days {
   display: flex;
   flex-direction: column;
@@ -491,21 +500,39 @@ p.undo-bar {
   min-height: 50vh; /* room to swipe even when the month is empty */
 }
 
+/* The month as one list: each day is a header row with its total, then its expenses. */
+.expense-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.expense-list section + section {
+  border-top: 1px solid var(--border);
+}
+
 .day-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--raised);
   font-size: 0.875rem;
   color: var(--muted);
   font-weight: 600;
-  margin: 0 0 8px;
+}
+
+.day-total {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .expense-rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 .expense-rows li + li {

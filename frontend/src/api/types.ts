@@ -213,6 +213,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily
+         * @description `month` day by day, per currency, plus the month's total, narrowed by
+         *     `category` like the Expenses list. For the list's day and month totals.
+         */
+        get: operations["daily_stats_daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stats/trend": {
         parameters: {
             query?: never;
@@ -564,15 +585,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/health": {
+    "/admin/usage": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Health */
-        get: operations["health_health_get"];
+        /**
+         * Usage
+         * @description What the AI cost this month: totals, then per route and per account.
+         */
+        get: operations["usage_admin_usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -766,6 +790,32 @@ export interface components {
             budget_share_pct: number | null;
             /** Top Merchants */
             top_merchants: components["schemas"]["MerchantTotal"][];
+        };
+        /**
+         * DailyStats
+         * @description The Expenses list's numbers: a total per day and for the whole month.
+         */
+        DailyStats: {
+            /** Month */
+            month: string;
+            /** Days */
+            days: components["schemas"]["DayTotals"][];
+            /** Currency Totals */
+            currency_totals: {
+                [key: string]: string;
+            };
+        };
+        /** DayTotals */
+        DayTotals: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Totals */
+            totals: {
+                [key: string]: string;
+            };
         };
         /**
          * DeleteAccountRequest
@@ -1158,6 +1208,45 @@ export interface components {
             };
             /** Budget */
             budget: string | null;
+        };
+        /** UsageLine */
+        UsageLine: {
+            /** Name */
+            name: string;
+            /** Model */
+            model: string;
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+        };
+        /**
+         * UsageReport
+         * @description What the AI cost in a month. Tokens are summed in SQL; dollars are worked
+         *     out in code from the price table (an upper estimate: cached input tokens
+         *     are billed at half price, and this counts them at full price).
+         */
+        UsageReport: {
+            /** Month */
+            month: string;
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: string;
+            /** Unpriced Models */
+            unpriced_models: string[];
+            /** By Feature */
+            by_feature: components["schemas"]["UsageLine"][];
+            /** By User */
+            by_user: components["schemas"]["UsageLine"][];
         };
         /**
          * UserRead
@@ -1682,6 +1771,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthlyStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_stats_daily_get: {
+        parameters: {
+            query: {
+                month: string;
+                category?: ("Food" | "Groceries" | "Transport" | "Shopping" | "Subscriptions" | "Entertainment" | "Bills" | "Health" | "Travel" | "Other") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyStats"];
                 };
             };
             /** @description Validation Error */
@@ -2317,9 +2438,11 @@ export interface operations {
             };
         };
     };
-    health_health_get: {
+    usage_admin_usage_get: {
         parameters: {
-            query?: never;
+            query: {
+                month: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2332,7 +2455,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

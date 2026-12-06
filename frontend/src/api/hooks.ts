@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { ExpenseFilters, ExpenseUpdate } from './client'
+import type { Category, ExpenseFilters, ExpenseUpdate } from './client'
 import {
   createExpense,
   createRepeat,
@@ -17,6 +17,7 @@ import {
   getMe,
   updateMe,
   getMonthlyStats,
+  getDailyStats,
   getSpendingTrend,
   getBudgetPace,
   getCategoryChanges,
@@ -35,6 +36,15 @@ export function useMonthlyStats(month: string) {
   return useQuery({
     queryKey: ['stats', 'monthly', month],
     queryFn: () => getMonthlyStats(month),
+  })
+}
+
+/** The Expenses list's day and month totals (summed by SQL). Keyed under 'stats'
+ * so any expense change refreshes them with the list. */
+export function useDailyStats(month: string, category?: Category) {
+  return useQuery({
+    queryKey: ['stats', 'daily', month, category ?? null],
+    queryFn: () => getDailyStats(month, category),
   })
 }
 

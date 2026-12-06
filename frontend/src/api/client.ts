@@ -11,6 +11,7 @@ export type ExpenseCreate = Omit<Schemas['ExpenseCreate'], 'source'> &
 export type ExpenseRead = Schemas['ExpenseRead']
 export type ExpenseUpdate = Schemas['ExpenseUpdate']
 export type MonthlyStats = Schemas['MonthlyStats']
+export type DailyStats = Schemas['DailyStats']
 export type Currency = ExpenseCreate['currency']
 export type Category = ExpenseCreate['category']
 export type UserRead = Schemas['UserRead']
@@ -200,6 +201,13 @@ export function deleteExpense(id: number): Promise<void> {
 
 export function getMonthlyStats(month: string): Promise<MonthlyStats> {
   return request(`/stats/monthly?month=${encodeURIComponent(month)}`)
+}
+
+/** Day totals and the month total for the Expenses list, narrowed like the list. */
+export function getDailyStats(month: string, category?: Category): Promise<DailyStats> {
+  const params = new URLSearchParams({ month })
+  if (category) params.set('category', category)
+  return request(`/stats/daily?${params}`)
 }
 
 /** The six months ending at `month`, per currency, for the Insights graphs. */

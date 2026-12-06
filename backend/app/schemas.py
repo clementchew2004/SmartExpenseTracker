@@ -105,6 +105,19 @@ class MonthlyStats(BaseModel):
     currency_totals: dict[Currency, Decimal]
 
 
+class DayTotals(BaseModel):
+    date: datetime.date
+    totals: dict[Currency, Decimal]  # one per currency spent in that day
+
+
+class DailyStats(BaseModel):
+    """The Expenses list's numbers: a total per day and for the whole month."""
+
+    month: str
+    days: list[DayTotals]  # newest first; only days with spending
+    currency_totals: dict[Currency, Decimal]
+
+
 # --- Auth ---
 
 

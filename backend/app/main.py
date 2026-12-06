@@ -33,6 +33,8 @@ app.include_router(admin.router)
 
 # HEAD too: uptime monitors (UptimeRobot's free plan) ask with HEAD, the "headers
 # only" version of GET. Its visits every 5 min keep Render's free plan awake.
-@app.api_route("/health", methods=["GET", "HEAD"])
+# Left out of /docs: one route with two methods gets two identical operation IDs
+# there, which breaks the generated frontend types (and the app never calls it).
+@app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
 def health():
     return {"status": "ok"}
