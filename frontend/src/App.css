@@ -1676,7 +1676,12 @@ a {
 
 .change-bar.down {
   right: 50%;
-  background: var(--control-border);
+  background: var(--text); /* one colour: the side of the line says more or less */
+}
+
+.change-word {
+  font-weight: 400;
+  color: var(--muted);
 }
 
 /* The pie on Add: a thin ring with the month's total in its middle. */

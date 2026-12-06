@@ -411,7 +411,10 @@ function ChangeBars({ month, currency }: { month: string; currency: Currency }) 
       )}
       {compared.length > 0 && (
         <>
-          <p className="hint">{usualLabel(compared, changes.data?.up_to_day)}</p>
+          <p className="hint">
+            {usualLabel(compared, changes.data?.up_to_day)} Bars grow right of the line for
+            more than usual, left for less.
+          </p>
           {rows.length === 0 ? (
             <p className="muted">No {currency} spending in these months.</p>
           ) : (
@@ -440,13 +443,13 @@ function ChangeRow({ row, currency, max }: { row: CategoryChange; currency: Curr
             <span className="muted">same as usual</span>
           ) : (
             <>
-              {/* Spending more is the bad direction, so its arrow is red; less is green.
-                  Screen readers hear "up" / "down" instead of the arrow. */}
-              <span className={change > 0 ? 'change-bad' : 'change-good'}>
+              {/* Said in words, so neither colour nor the arrow carries the meaning.
+                  The arrow is decoration for sighted readers only. */}
+              <span aria-hidden="true">
                 <ChangeArrow up={change > 0} />
               </span>{' '}
-              <span className="visually-hidden">{change > 0 ? 'up ' : 'down '}</span>
-              {formatMoney(row.change.replace('-', ''), currency)}
+              {formatMoney(row.change.replace('-', ''), currency)}{' '}
+              <span className="change-word">{change > 0 ? 'more' : 'less'}</span>
             </>
           )}
         </span>
