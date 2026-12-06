@@ -819,8 +819,7 @@ button.danger-link {
   font-size: 1.25rem;
 }
 
-.budget-card,
-.budget-prompt {
+.budget-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -878,6 +877,22 @@ button.danger-link {
 .tone-planned {
   --bar-colour: var(--muted);
   --verdict-colour: var(--muted);
+}
+
+/* "Using your usual £800 · Keep · Change": one quiet line, not a second form. */
+.budget-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.budget-keep-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .budget-verdict {

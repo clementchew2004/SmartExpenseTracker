@@ -51,10 +51,6 @@ export function BudgetPage() {
     setParams({ month: shiftMonth(month, by) }, { replace: true })
   }
 
-  // The month prompt: this month, and a currency still on your usual amount.
-  const needsPrompt =
-    month === thisMonth ? data.budgets.filter((b) => b.source === 'default') : []
-
   return (
     <section className="budget" aria-label="Budget">
       <div className="month-nav">
@@ -77,15 +73,18 @@ export function BudgetPage() {
         </button>
       </div>
 
-      {needsPrompt.map((b) => (
-        <MonthPrompt key={b.currency} month={month} budget={b} />
-      ))}
-
       {data.budgets.length === 0 ? (
         <p className="empty">No budget for {monthLabel(month)}.</p>
       ) : (
         data.budgets.map((b) => (
-          <BudgetCard key={b.currency} month={month} budget={b} canChange={month >= thisMonth} />
+          <BudgetCard
+            key={b.currency}
+            month={month}
+            budget={b}
+            canChange={month >= thisMonth}
+            // This month, still on your usual amount: ask once, inside the card.
+            askToKeep={month === thisMonth && b.source === 'default'}
+          />
         ))
       )}
     </section>
@@ -151,34 +150,17 @@ function FirstSetup({ month }: { month: string }) {
   )
 }
 
-/** "Set your budget for November": shown until you type this month's amount. */
-function MonthPrompt({ month, budget }: { month: string; budget: BudgetStatus }) {
-  const setMonth = useSetMonthBudget()
-  return (
-    <div className="card budget-prompt">
-      <h2>
-        Set your {budget.currency} budget for {monthLabel(month)}
-      </h2>
-      <AmountForm
-        currency={budget.currency}
-        // Pre-filled with your usual amount: keeping it is one tap on Save.
-        initial={budget.amount}
-        submitLabel="Save"
-        onSubmit={(amount) => setMonth.mutateAsync({ month, currency: budget.currency, amount })}
-      />
-    </div>
-  )
-}
-
 /** One currency: "£620 of £800" with Edit, the coloured bar, and your verdict. */
 function BudgetCard({
   month,
   budget,
   canChange,
+  askToKeep,
 }: {
   month: string
   budget: BudgetStatus
   canChange: boolean
+  askToKeep: boolean
 }) {
   const [changing, setChanging] = useState(false)
   const setMonth = useSetMonthBudget()
@@ -194,9 +176,9 @@ function BudgetCard({
       <div className="budget-numbers">
         <span>
           <strong>{spent}</strong> of {total}
-          {budget.source === 'default' && <span className="hint"> · usual amount</span>}
+          {budget.source === 'default' && !askToKeep && <span className="hint"> · usual amount</span>}
         </span>
-        {canChange && !changing && (
+        {canChange && !changing && !askToKeep && (
           <button
             type="button"
             className="secondary small"
@@ -211,6 +193,28 @@ function BudgetCard({
         <div className="budget-fill" style={{ transform: `scaleX(${fill})` }} />
       </div>
       {verdict && <p className={`budget-verdict ${TONE[budget.outlook]}`}>{verdict}</p>}
+
+      {/* Once a month: keep the usual amount in one tap, or type this month's. */}
+      {askToKeep && !changing && (
+        <div className="budget-keep">
+          <span className="hint">Using your usual {total} this month</span>
+          <span className="budget-keep-actions">
+            <button
+              type="button"
+              className="small"
+              disabled={setMonth.isPending}
+              onClick={() =>
+                setMonth.mutate({ month, currency: budget.currency, amount: budget.amount })
+              }
+            >
+              Keep
+            </button>
+            <button type="button" className="secondary small" onClick={() => setChanging(true)}>
+              Change
+            </button>
+          </span>
+        </div>
+      )}
 
       {canChange && changing && (
         <AmountForm
