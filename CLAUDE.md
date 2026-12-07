@@ -16,6 +16,16 @@ This is a learning project, so **understanding matters more than speed.**
 - **Point out bad patterns** in my code directly, even if it works.
 - **Update the checkboxes** in the plan below when a task is done.
 
+## Design rules
+
+Before designing, generating or laying out anything, read REFERENCE.md and DESIGN.md in full.
+
+Every colour, size and spacing value comes from those files.
+
+If something I ask for is not covered there, ask me rather than choosing for yourself.
+
+When you have finished, check your own output against REFERENCE.md, fix what fails, and only then show me. Record each new design decision in DESIGN.md's decision log.
+
 ## Hard rules
 
 - **Never commit secrets.** API keys live in `.env` (gitignored) and are loaded through `app/config.py`. Never hardcode keys.
